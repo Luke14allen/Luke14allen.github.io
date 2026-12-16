@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ChestTap</title>
+<meta name="description" content="Experimental phone-only chest percussion: the phone taps and sweeps sound into each side of the chest and compares left against right.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mute:light-dark(#5a6270,#9aa3b2);--line:light-dark(#e3e6ea,#262c36);--card:light-dark(#f5f6f8,#161b23);--L:#0a5cff;--R:#e6261f;--amber:#ffb400;--ok:#00a05a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+.band{padding-block:clamp(20px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:900px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(34px,7vw,52px);line-height:1.05;margin:0 0 8px}
+h2{font-weight:800;font-size:24px;line-height:1.15;margin:0 0 10px}
+h3{font-size:17px;margin:0 0 4px}
+p{margin:0 0 12px}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+.hero{background:#0e1116;color:#eef1f5;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 28px)}
+.hero .mute{color:#9aa3b2}
+.warn{border-left:4px solid var(--R);padding:10px 14px;background:rgba(230,38,31,.12);border-radius:6px;font-size:15px;margin-top:14px}
+button{font:600 16px Figtree,system-ui,sans-serif;min-height:48px;padding:0 18px;border-radius:12px;border:0;background:var(--ink);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button.L{background:var(--L);color:#fff}button.R{background:var(--R);color:#fff}
+button:disabled{opacity:.4}
+button:focus-visible,select:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.card{background:var(--card);border-radius:16px;padding:16px;margin:0 0 14px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.tabs button{flex:none;background:var(--card);color:var(--ink);border:2px solid transparent}
+.tabs button[aria-pressed=true]{border-color:var(--amber)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.side h3{display:flex;align-items:center;gap:8px}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
+.takes{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}
+.take{font-size:13px;padding:3px 8px;border-radius:99px;background:var(--line)}
+.verdict{font-size:22px;font-weight:800;line-height:1.2;margin:4px 0 8px}
+.num{font-size:28px;font-weight:800;line-height:1}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.stats div{background:var(--bg);border-radius:10px;padding:10px}
+.stats span{display:block;font-size:13px;color:var(--mute)}
+svg.chart{width:100%;height:200px;display:block}
+.meter{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin:8px 0}
+.meter i{display:block;height:100%;width:0;background:var(--amber);transition:width .1s linear}
+ol{padding-left:20px;margin:0 0 12px}li{margin-bottom:6px}
+.body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:420px}
+.body figure{margin:0;text-align:center;font-size:13px;color:var(--mute)}
+details{margin-top:8px}summary{cursor:pointer;font-weight:600;min-height:32px}
+@media(max-width:520px){.grid2,.stats{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
+</style>
+</head>
+<body>
+<header class="band hero"><div class="wrap">
+  <h1>ChestTap</h1>
+  <p class="mute">Your phone taps and sweeps sound into each side of your chest, then compares left with right. Healthy lungs ring about the same on both sides. A patch of fluid, like pneumonia, sounds duller.</p>
+  <div class="warn"><b>Experimental prototype. It can't diagnose anything.</b> Struggling to breathe, chest pain, blue lips or confusion means get care now, whatever this says.</div>
+</div></header>
+
+<main class="band"><div class="wrap">
+
+<section class="card" id="setup">
+  <h2>1. Turn on the mic</h2>
+  <p class="small mute">Use a quiet room. Turn the volume all the way up and take the case off.</p>
+  <div class="row"><button id="micBtn">Start microphone</button><span id="micMsg" class="small mute"></span></div>
+</section>
+
+<section class="card">
+  <h2>2. Pick a spot</h2>
+  <div class="tabs" id="tabs"></div>
+  <div class="body" aria-hidden="true">
+    <figure><svg viewBox="0 0 120 150" id="front"></svg>Front</figure>
+    <figure><svg viewBox="0 0 120 150" id="back"></svg>Back</figure>
+  </div>
+  <p id="spotHelp" class="small" style="margin-top:10px"></p>
+</section>
+
+<section class="card">
+  <h2>3. Record each side</h2>
+  <ol class="small">
+    <li>Press the <b>bottom edge</b> of the phone (speaker and mic end) firmly flat on bare skin at the spot.</li>
+    <li>Breathe in, then <b>hold your breath</b> and stay still for about 7 seconds while it chirps.</li>
+    <li>Do 3 takes on the left, then 3 on the right. Use the same pressure and the same end of the phone each time.</li>
+  </ol>
+  <div class="meter"><i id="prog"></i></div>
+  <p id="recMsg" class="small mute">Ready.</p>
+  <div class="grid2">
+    <div class="side"><h3><span class="dot" style="background:var(--L)"></span>Left</h3><div class="takes" id="takesL"></div><button class="L" id="recL" disabled>Record left take</button></div>
+    <div class="side"><h3><span class="dot" style="background:var(--R)"></span>Right</h3><div class="takes" id="takesR"></div><button class="R" id="recR" disabled>Record right take</button></div>
+  </div>
+  <div class="row" style="margin-top:12px"><button class="ghost" id="clearSpot">Clear this spot</button></div>
+</section>
+
+<section class="card" id="result">
+  <h2>4. Left vs right</h2>
+  <div id="resBody"><p class="mute">Record at least 2 takes on each side to see a result.</p></div>
+  <svg class="chart" id="chart" role="img" aria-label="Sound response of left and right"></svg>
+  <p class="small mute">Lines show how strongly each frequency came back, with overall volume removed, so pressing harder doesn't count. Lines that sit on top of each other mean the sides match.</p>
+</section>
+
+<section class="card">
+  <h2>5. Your baseline</h2>
+  <p class="small">The best comparison is <b>you, healthy</b>. Record every spot once while you're well and save it as your baseline. Next time you're sick, each spot gets compared with your healthy self as well as with the other side.</p>
+  <div class="row"><button id="saveBase">Save today as my baseline</button><button class="ghost" id="exportBtn">Export data (JSON)</button></div>
+  <p id="baseMsg" class="small mute" style="margin-top:8px"></p>
+  <details><summary>How it works</summary>
+  <p class="small">Each take plays three sharp clicks, then two sound sweeps from 100 to 2,400 Hz, through your chest wall. On Android the vibration motor buzzes at the end too. iPhone Safari blocks vibration, so on iPhone the speaker does the tapping. The app measures:</p>
+  <ol class="small"><li><b>Shape</b>: how much of each frequency comes back through your chest.</li><li><b>Ring</b>: how long each click keeps echoing. Air rings and fluid thuds.</li><li><b>Repeatability</b>: how different your own takes of the same spot are. If your takes disagree as much as left and right do, the result is just noise and the app says so.</li></ol>
+  <p class="small">The cut-offs (4 dB, and twice your repeat noise) are first guesses. Nobody has checked them against X-rays yet. The left lower front naturally sounds duller because your heart sits there, so this app uses spots away from it.</p></details>
+</section>
+
+</div></main>
+
+<script>
+{
+const BANDS=20,F0=100,F1=2400,LEAD=0.15;
+const EDGES=Array.from({length:BANDS+1},(_,i)=>F0*Math.pow(F1/F0,i/BANDS));
+const SPOTS=[
+ {id:'A',name:'Upper front',help:'Just under the collarbone, halfway between the neck and the shoulder. You can do this one yourself.',view:'front',x:34,y:42},
+ {id:'B',name:'Side',help:'Under the armpit, about level with the nipple. Raise your arm a little.',view:'front',x:20,y:78},
+ {id:'C',name:'Lower back',help:'Below the shoulder blade, a hand\'s width out from the spine. Get someone to help. Pneumonia often sits low in the lungs, so this is the most useful spot.',view:'back',x:36,y:92}
+];
+const $=id=>document.getElementById(id);
+const store={get(){try{return JSON.parse(localStorage.getItem('chesttap.v1'))||{sessions:[],baseline:null}}catch(e){return{sessions:[],baseline:null}}},set(v){try{localStorage.setItem('chesttap.v1',JSON.stringify(v))}catch(e){}}};
+let db=store.get();
+const today=(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
+let sess=db.sessions.find(s=>s.date===today);
+if(!sess){sess={date:today,spots:{}};db.sessions.push(sess)}
+let spot='A',ctx=null,proc=null,stream=null,chunks=null,busy=false;
+
+/* ---------- drawing ---------- */
+function torso(svg,view){
+  const dots=SPOTS.filter(s=>s.view===view).map(s=>{
+    const on=s.id===spot;
+    return `<circle cx="${s.x}" cy="${s.y}" r="${on?6:4}" fill="var(--L)" opacity="${on?1:.45}"/><circle cx="${120-s.x}" cy="${s.y}" r="${on?6:4}" fill="var(--R)" opacity="${on?1:.45}"/>`}).join('');
+  svg.innerHTML=`<path d="M60 8c9 0 14 7 14 15s-5 15-14 15-14-7-14-15 5-15 14-15z" fill="var(--line)"/>
+  <path d="M38 38q22-6 44 0l20 10 6 40-12 2-4-28v76H28V62l-4 28-12-2 6-40z" fill="var(--line)"/>
+  ${view==='front'?'<path d="M30 40q15 6 30 4 15 2 30-4" stroke="var(--mute)" fill="none" stroke-width="1.5"/>':'<path d="M60 40v100" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="3 3"/><path d="M34 50q8 14 20 22M86 50q-8 14-20 22" stroke="var(--mute)" fill="none" stroke-width="1.5"/>'}${dots}`;
+}
+function renderTabs(){
+  $('tabs').innerHTML=SPOTS.map(s=>`<button data-s="${s.id}" aria-pressed="${s.id===spot}">${s.name}</button>`).join('');
+  const s=SPOTS.find(x=>x.id===spot);
+  $('spotHelp').textContent=s.help+' (Left means YOUR left.)';
+  torso($('front'),'front');torso($('back'),'back');
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;spot=b.dataset.s;renderAll()});
+
+/* ---------- DSP ---------- */
+function fft(re,im){
+  const n=re.length;
+  for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+  for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);
+    for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<len/2;k++){const p=i+k,q=p+len/2;
+      const tr=re[q]*cr-im[q]*ci,ti=re[q]*ci+im[q]*cr;re[q]=re[p]-tr;im[q]=im[p]-ti;re[p]+=tr;im[p]+=ti;
+      const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}
+}
+function welch(x,sr){
+  const N=2048,H=1024,P=new Float64Array(N/2);let frames=0;
+  const w=Float64Array.from({length:N},(_,i)=>0.5-0.5*Math.cos(2*Math.PI*i/(N-1)));
+  for(let s=0;s+N<=x.length;s+=H){const re=new Float64Array(N),im=new Float64Array(N);
+    for(let i=0;i<N;i++)re[i]=x[s+i]*w[i];fft(re,im);
+    for(let k=0;k<N/2;k++)P[k]+=re[k]*re[k]+im[k]*im[k];frames++}
+  if(frames)for(let k=0;k<N/2;k++)P[k]/=frames;
+  return{P,hz:sr/N};
+}
+function bandsDb({P,hz}){
+  return EDGES.slice(0,-1).map((lo,i)=>{const hi=EDGES[i+1];let s=0,c=0;
+    for(let k=Math.floor(lo/hz);k<=Math.ceil(hi/hz)&&k<P.length;k++){const f=k*hz;if(f>=lo&&f<hi){s+=P[k];c++}}
+    if(!c){const k=Math.round((lo+hi)/2/hz);s=P[k]||0;c=1}
+    return 10*Math.log10(s/c+1e-20)});
+}
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const norm=v=>{const m=mean(v);return v.map(x=>x-m)};
+const rmsd=(a,b)=>Math.sqrt(mean(a.map((x,i)=>(x-b[i])**2)));
+const seg=(x,sr,a,b)=>x.subarray(Math.max(0,Math.floor(a*sr)),Math.min(x.length,Math.floor(b*sr)));
+
+function analyse(x,sr,hadVib){
+  // align on first click
+  const s0=Math.floor((LEAD+0.45)*sr),s1=Math.floor((LEAD+0.95)*sr);let pk=s0,mx=0;
+  for(let i=s0;i<s1&&i<x.length;i++){const a=Math.abs(x[i]);if(a>mx){mx=a;pk=i}}
+  const lat=Math.min(0.4,Math.max(0,pk/sr-(LEAD+0.5)));
+  const t=v=>LEAD+lat+v;
+  // noise floor
+  const noise=bandsDb(welch(seg(x,sr,0,LEAD+0.4),sr));
+  // ring of each click: energy 5-60 ms after peak vs first 5 ms
+  const rings=[0.5,1.0,1.5].map(c=>{
+    const a=Math.floor(t(c-0.05)*sr),b=Math.floor(t(c+0.1)*sr);let p=a,m=0;
+    for(let i=a;i<b&&i<x.length;i++){const v=Math.abs(x[i]);if(v>m){m=v;p=i}}
+    const E=(u,v)=>{let s=0;for(let i=p+Math.floor(u*sr);i<p+Math.floor(v*sr)&&i<x.length;i++)s+=x[i]*x[i];return s/((v-u)*sr)};
+    return 10*Math.log10((E(0.005,0.06)+1e-20)/(E(0,0.005)+1e-20));
+  });
+  const ch=x.slice(Math.floor(t(2.0)*sr),Math.floor(t(3.5)*sr));
+  const ch2=x.slice(Math.floor(t(3.8)*sr),Math.floor(t(5.3)*sr));
+  const both=new Float32Array(ch.length+ch2.length);both.set(ch);both.set(ch2,ch.length);
+  const raw=bandsDb(welch(both,sr));
+  const snr=mean(raw)-mean(noise);
+  let vib=null;
+  if(hadVib){vib=norm(bandsDb(welch(seg(x,sr,t(5.6),t(6.2)),sr)))}
+  return{shape:norm(raw),level:mean(raw),snr:+snr.toFixed(1),ring:+mean(rings).toFixed(2),vib,lat:+lat.toFixed(3)};
+}
+
+/* ---------- audio ---------- */
+function stimulus(sr){
+  const len=Math.ceil((LEAD+6.6)*sr),b=ctx.createBuffer(1,len,sr),d=b.getChannelData(0);
+  for(const c of[0.5,1.0,1.5]){const s=Math.floor((LEAD+c)*sr),n=Math.floor(0.002*sr);for(let i=0;i<n;i++)d[s+i]=0.95*Math.sin(Math.PI*i/n)}
+  for(const st of[2.0,3.8]){const s=Math.floor((LEAD+st)*sr),T=1.5,n=Math.floor(T*sr),K=Math.log(F1/F0);
+    for(let i=0;i<n;i++){const tt=i/sr,ph=2*Math.PI*F0*T/K*(Math.exp(tt/T*K)-1);
+      const env=Math.min(1,tt/0.01,(T-tt)/0.01);d[s+i]=0.9*env*Math.sin(ph)}}
+  return b;
+}
+$('micBtn').onclick=async()=>{
+  try{
+    ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const src=ctx.createMediaStreamSource(stream);
+    proc=ctx.createScriptProcessor(4096,1,1);
+    proc.onaudioprocess=e=>{if(chunks)chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)))};
+    const z=ctx.createGain();z.gain.value=0;src.connect(proc);proc.connect(z);z.connect(ctx.destination);
+    $('micMsg').textContent='Mic on · '+ctx.sampleRate+' Hz'+(navigator.vibrate?' · buzzer available':' · no buzzer here, so the speaker does the tapping');
+    $('micBtn').disabled=true;renderAll();
+  }catch(err){$('micMsg').textContent='Could not open the mic: '+err.message+'. Open this page in Safari or Chrome over https and allow the microphone.'}
+};
+async function record(side){
+  if(busy||!ctx)return;busy=true;renderAll();
+  const sr=ctx.sampleRate,buf=stimulus(sr),dur=buf.duration;
+  const hadVib=!!navigator.vibrate;
+  chunks=[];const node=ctx.createBufferSource();node.buffer=buf;node.connect(ctx.destination);node.start();
+  if(hadVib)setTimeout(()=>{try{navigator.vibrate(600)}catch(e){}},(LEAD+5.6)*1000);
+  const t0=performance.now();
+  await new Promise(r=>{const tick=()=>{const p=(performance.now()-t0)/1000/(dur+0.3);$('prog').style.width=Math.min(100,p*100)+'%';
+    $('recMsg').textContent=p<1?'Hold still, recording '+(side==='L'?'left':'right')+'…':'Analysing…';p<1?requestAnimationFrame(tick):r()};tick()});
+  const n=chunks.reduce((a,c)=>a+c.length,0),x=new Float32Array(n);let o=0;for(const c of chunks){x.set(c,o);o+=c.length}chunks=null;
+  const f=analyse(x,sr,hadVib);
+  const sp=sess.spots[spot]||(sess.spots[spot]={L:[],R:[]});sp[side].push(f);store.set(db);
+  $('recMsg').textContent=f.snr<10?`Too quiet (${f.snr} dB above room noise). Press firmer, turn the volume up, or find a quieter room. Redo that take.`:`Take saved. ${f.snr} dB above room noise.`;
+  $('prog').style.width='0';busy=false;renderAll();
+}
+$('recL').onclick=()=>record('L');$('recR').onclick=()=>record('R');
+$('clearSpot').onclick=()=>{if(busy)return;delete sess.spots[spot];store.set(db);renderAll()};
+
+/* ---------- results ---------- */
+function sideStats(takes){
+  const good=takes.filter(t=>t.snr>=10);if(!good.length)return null;
+  const shape=good[0].shape.map((_,i)=>mean(good.map(t=>t.shape[i])));
+  let pr=[];for(let i=0;i<good.length;i++)for(let j=i+1;j<good.length;j++)pr.push(rmsd(good[i].shape,good[j].shape));
+  const rings=good.map(t=>t.ring),rm=mean(rings);
+  const rsd=good.length>1?Math.sqrt(mean(rings.map(r=>(r-rm)**2))):null;
+  return{n:good.length,shape,rep:pr.length?mean(pr):null,ring:rm,rsd};
+}
+function renderResult(){
+  const sp=sess.spots[spot]||{L:[],R:[]},L=sideStats(sp.L),R=sideStats(sp.R),body=$('resBody');
+  drawChart(L&&L.shape,R&&R.shape);
+  if(!L||!R||L.n<2||R.n<2){body.innerHTML='<p class="mute">Record at least 2 good takes on each side to see a result.</p>';return}
+  const rep=mean([L.rep,R.rep]),lr=rmsd(L.shape,R.shape),rd=Math.abs(L.ring-R.ring),rrep=mean([L.rsd,R.rsd]);
+  const shapeT=Math.max(4,2*rep),ringT=Math.max(4,2*rrep);
+  let v,c;
+  if(rep>5){v='Too noisy to tell. Your own takes disagree too much.';c='var(--amber)'}
+  else if(lr>shapeT||rd>ringT){v='The two sides sound different.';c='var(--R)'}
+  else{v='Left and right sound about the same.';c='var(--ok)'}
+  const duller=rd>ringT?(L.ring<R.ring?' The left rings less (duller).':' The right rings less (duller).'):'';
+  let base='';
+  const bs=db.baseline&&db.sessions.find(s=>s.date===db.baseline&&s.date!==sess.date);
+  if(bs&&bs.spots[spot]){const bL=sideStats(bs.spots[spot].L),bR=sideStats(bs.spots[spot].R);
+    const parts=[];if(bL)parts.push('left '+(rmsd(bL.shape,L.shape)>shapeT?'<b>changed</b>':'unchanged'));if(bR)parts.push('right '+(rmsd(bR.shape,R.shape)>shapeT?'<b>changed</b>':'unchanged'));
+    if(parts.length)base=`<p class="small">Compared with your baseline from ${bs.date}: ${parts.join(', ')}.</p>`}
+  body.innerHTML=`<p class="verdict" style="color:${c}">${v}</p><p class="small">${duller}</p>
+  <div class="stats"><div><span>Left vs right difference</span><b class="num">${lr.toFixed(1)}</b> dB</div><div><span>Your repeat noise</span><b class="num">${rep.toFixed(1)}</b> dB</div><div><span>Ring difference</span><b class="num">${rd.toFixed(1)}</b> dB</div></div>
+  ${base}<p class="small mute">A result only counts when the left vs right difference is well above your repeat noise. ${v.startsWith('The two')?'If you also have a fever and a cough that won\'t go away, get a chest check today.':''}</p>`;
+}
+const chartObs=new ResizeObserver(()=>renderResult());chartObs.observe($('chart'));
+function drawChart(a,b){
+  const svg=$('chart'),W=svg.clientWidth||320,H=200,pl=34,pb=22;
+  const all=[...(a||[]),...(b||[])],lo=all.length?Math.min(-10,...all):-10,hi=all.length?Math.max(10,...all):10;
+  const X=i=>pl+(W-pl-6)*i/(BANDS-1),Y=v=>8+(H-pb-8)*(hi-v)/(hi-lo);
+  const line=(v,col)=>v?`<polyline fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round" points="${v.map((y,i)=>X(i).toFixed(1)+','+Y(y).toFixed(1)).join(' ')}"/>`:'';
+  const ticks=[[100,'100'],[300,'300'],[1000,'1k'],[2400,'2.4k Hz']].map(([f,l])=>{const i=Math.log(f/F0)/Math.log(F1/F0)*BANDS-0.5;const x=X(Math.max(0,Math.min(BANDS-1,i)));return`<text x="${x}" y="${H-6}" font-size="12" fill="var(--mute)" text-anchor="${f===2400?'end':'middle'}">${l}</text>`}).join('');
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.innerHTML=`<line x1="${pl}" x2="${W-6}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/><text x="0" y="${Y(0)+4}" font-size="12" fill="var(--mute)">0 dB</text>${ticks}${line(a,'var(--L)')}${line(b,'var(--R)')}`;
+}
+function renderAll(){
+  renderTabs();
+  const sp=sess.spots[spot]||{L:[],R:[]};
+  for(const s of['L','R'])$('takes'+s).innerHTML=sp[s].length?sp[s].map((t,i)=>`<span class="take" style="${t.snr<10?'text-decoration:line-through':''}">#${i+1} · ${t.snr} dB</span>`).join(''):'<span class="small mute">No takes yet</span>';
+  $('recL').disabled=$('recR').disabled=!ctx||busy||!stream;
+  $('baseMsg').textContent=db.baseline?'Baseline saved: '+db.baseline+'.':'No baseline yet.';
+  renderResult();
+}
+$('saveBase').onclick=()=>{db.baseline=sess.date;store.set(db);renderAll()};
+$('exportBtn').onclick=()=>{
+  const blob=new Blob([JSON.stringify({app:'ChestTap',version:1,bands_hz:EDGES.map(e=>Math.round(e)),...db},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='chesttap-'+today+'.json';document.body.appendChild(a);a.click();a.remove();
+};
+renderAll();
+}
+</script>
+</body>
+</html>
