@@ -84,9 +84,9 @@ details{margin-top:8px}summary{cursor:pointer;font-weight:600;min-height:32px}
 <section class="card">
   <h2>3. Record each side</h2>
   <ol class="small">
-    <li>Press the <b>bottom edge</b> of the phone (speaker and mic end) firmly flat on bare skin at the spot.</li>
+    <li><b>Hands off works best.</b> Lie on your back, rest the <b>bottom edge</b> (speaker and mic end) on the spot, and lean the top of the phone on a folded towel so only its own weight presses. Hand pressure changes the result from take to take.</li>
     <li>Breathe in, then <b>hold your breath</b> and stay still for about 7 seconds while it chirps.</li>
-    <li>Do 3 takes on the left, then 3 on the right. Use the same pressure and the same end of the phone each time.</li>
+    <li>Do 3 takes on the left, then 3 on the right, set up the same way each time.</li>
   </ol>
   <div class="meter"><i id="prog"></i></div>
   <p id="recMsg" class="small mute">Ready.</p>
@@ -202,7 +202,8 @@ function analyse(x,sr,hadVib){
   const snr=mean(raw)-mean(noise);
   let vib=null;
   if(hadVib){vib=norm(bandsDb(welch(seg(x,sr,t(5.6),t(6.2)),sr)))}
-  return{shape:norm(raw),level:mean(raw),snr:+snr.toFixed(1),ring:+mean(rings).toFixed(2),vib,lat:+lat.toFixed(3)};
+  const snrBands=raw.map((v,i)=>+(v-noise[i]).toFixed(1));
+  return{shape:norm(raw),level:mean(raw),snr:+snr.toFixed(1),snrBands,ring:+mean(rings).toFixed(2),vib,lat:+lat.toFixed(3)};
 }
 
 /* ---------- audio ---------- */
@@ -257,7 +258,11 @@ function renderResult(){
   const sp=sess.spots[spot]||{L:[],R:[]},L=sideStats(sp.L),R=sideStats(sp.R),body=$('resBody');
   drawChart(L&&L.shape,R&&R.shape);
   if(!L||!R||L.n<2||R.n<2){body.innerHTML='<p class="mute">Record at least 2 good takes on each side to see a result.</p>';return}
-  const rep=mean([L.rep,R.rep]),lr=rmsd(L.shape,R.shape),rd=Math.abs(L.ring-R.ring),rrep=mean([L.rsd,R.rsd]);
+  const okB=L.shape.map((_,i)=>[...sp.L,...sp.R].filter(t=>t.snr>=10).every(t=>!t.snrBands||t.snrBands[i]>=6));
+  const pick=v=>{const w=v.filter((_,i)=>okB[i]);return w.length>=4?norm(w):norm(v)};
+  const used=okB.filter(Boolean).length;
+  const pr=s=>{const g=s.filter(t=>t.snr>=10).map(t=>pick(t.shape));let a=[];for(let i=0;i<g.length;i++)for(let j=i+1;j<g.length;j++)a.push(rmsd(g[i],g[j]));return a.length?mean(a):0};
+  const rep=mean([pr(sp.L),pr(sp.R)]),lr=rmsd(pick(L.shape),pick(R.shape)),rd=Math.abs(L.ring-R.ring),rrep=mean([L.rsd,R.rsd]);
   const shapeT=Math.max(4,2*rep),ringT=Math.max(4,2*rrep);
   let v,c;
   if(rep>5){v='Too noisy to tell. Your own takes disagree too much.';c='var(--amber)'}
@@ -271,7 +276,7 @@ function renderResult(){
     if(parts.length)base=`<p class="small">Compared with your baseline from ${bs.date}: ${parts.join(', ')}.</p>`}
   body.innerHTML=`<p class="verdict" style="color:${c}">${v}</p><p class="small">${duller}</p>
   <div class="stats"><div><span>Left vs right difference</span><b class="num">${lr.toFixed(1)}</b> dB</div><div><span>Your repeat noise</span><b class="num">${rep.toFixed(1)}</b> dB</div><div><span>Ring difference</span><b class="num">${rd.toFixed(1)}</b> dB</div></div>
-  ${base}<p class="small mute">A result only counts when the left vs right difference is well above your repeat noise. ${v.startsWith('The two')?'If you also have a fever and a cough that won\'t go away, get a chest check today.':''}</p>`;
+  ${base}<p class="small mute">Compared using ${used>=4?used:20} of 20 frequency bands, the ones clearly above room noise. A result only counts when the left vs right difference is well above your repeat noise. ${v.startsWith('The two')?'If you also have a fever and a cough that won\'t go away, get a chest check today.':''}</p>`;
 }
 const chartObs=new ResizeObserver(()=>renderResult());chartObs.observe($('chart'));
 function drawChart(a,b){
